@@ -1,0 +1,10 @@
+{
+  "name": "strudel",
+  "compatibility_date": "2026-10-23",
+  "assets": {
+    "directory": "website/dist"
+  },
+  "routes": [
+    { "pattern": "strudel.uwaisalqadri.com", "custom_domain": true }
+  ]
+}

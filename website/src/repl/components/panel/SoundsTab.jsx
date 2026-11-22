@@ -1,7 +1,7 @@
 import useEvent from '@src/useEvent.mjs';
 import { useStore } from '@nanostores/react';
-import { getAudioContext, soundMap, connectToDestination } from '@strudel/webaudio';
-import { useMemo, useRef, useState } from 'react';
+import { getAudioContext, soundMap, connectToDestination, samples } from '@strudel/webaudio';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { settingsMap, soundFilterType, useSettings } from '../../../settings.mjs';
 import { ButtonGroup } from './Forms.jsx';
 import ImportSoundsButton from './ImportSoundsButton.jsx';
@@ -14,6 +14,19 @@ import { prebake } from '@src/repl/prebake.mjs';
 const getSamples = (samples) =>
   Array.isArray(samples) ? samples.length : typeof samples === 'object' ? Object.values(samples).length : 1;
 
+const LOCAL_URL = 'http://localhost:5432/';
+
+async function loadLocalSounds(setLocalStatus) {
+  setLocalStatus('loading');
+  try {
+    soundMap.set(Object.fromEntries(Object.entries(soundMap.get()).filter(([, { data }]) => data.tag !== 'local')));
+    await samples(LOCAL_URL, undefined, { tag: 'local' });
+    setLocalStatus('ok');
+  } catch (e) {
+    setLocalStatus('error');
+  }
+}
+
 function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -23,6 +36,10 @@ export function SoundsTab() {
 
   const { soundsFilter } = useSettings();
   const [search, setSearch] = useState('');
+  const [localStatus, setLocalStatus] = useState('idle');
+  useEffect(() => {
+    if (soundsFilter === soundFilterType.LOCAL && localStatus === 'idle') loadLocalSounds(setLocalStatus);
+  }, [soundsFilter, localStatus]);
   const { BASE_URL } = import.meta.env;
   const baseNoTrailing = BASE_URL.endsWith('/') ? BASE_URL.slice(0, -1) : BASE_URL;
 
@@ -36,8 +53,11 @@ export function SoundsTab() {
       .sort((a, b) => a[0].localeCompare(b[0]))
       .filter(([name]) => name.toLowerCase().includes(search.toLowerCase()));
 
+    if (soundsFilter === soundFilterType.LOCAL) {
+      return filtered.filter(([_, { data }]) => data.tag === 'local');
+    }
     if (soundsFilter === soundFilterType.USER) {
-      return filtered.filter(([_, { data }]) => !data.prebake);
+      return filtered.filter(([_, { data }]) => !data.prebake && data.tag !== 'local');
     }
     if (soundsFilter === soundFilterType.DRUMS) {
       return filtered.filter(([_, { data }]) => data.type === 'sample' && data.tag === 'drum-machines');
@@ -91,6 +111,7 @@ export function SoundsTab() {
             synths: 'Synths',
             wavetables: 'Wavetables',
             user: 'User',
+            local: 'local',
             importSounds: 'import-sounds',
           }}
         ></ButtonGroup>
@@ -113,6 +134,17 @@ export function SoundsTab() {
             }
           }}
         />
+      )}
+
+      {soundsFilter === soundFilterType.LOCAL && (
+        <div className="flex items-center gap-2 pl-2 text-sm">
+          <ActionButton label="refresh" onClick={() => loadLocalSounds(setLocalStatus)} />
+          <span className="opacity-70">
+            {localStatus === 'loading' && 'loading from localhost:5432…'}
+            {localStatus === 'ok' && `${soundEntries.length} local sounds, use s("name")`}
+            {localStatus === 'error' && 'sampler not running. Start it with: node ~/strudel/downloads-sampler.mjs'}
+          </span>
+        </div>
       )}
 
       <div className="min-h-0 max-h-full grow overflow-auto break-normal p-2">

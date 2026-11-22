@@ -15,22 +15,11 @@ export const soundFilterType = {
   SAMPLES: 'samples',
   SYNTHS: 'synths',
   WAVETABLES: 'wavetables',
+  LOCAL: 'local',
   ALL: 'all',
 };
 
-const initialPrebakeScript = `// Prebake script
-//
-// This is code that is loaded before your pattern is run.
-// You can use it to define custom functions to use in any pattern.
-// 
-// This is an initial example script. You can edit it to add 
-// your own funtions.
-//
-// To use a script shared by some other user you can use
-// the import-button or paste the script in this editor.
-
-const ratchet = register('ratchet', (pat) => pat.sometimes(ply(2)))
-`;
+const oldDefaultPrebake = "// Prebake script\n//\n// This is code that is loaded before your pattern is run.\n// You can use it to define custom functions to use in any pattern.\n// \n// This is an initial example script. You can edit it to add \n// your own funtions.\n//\n// To use a script shared by some other user you can use\n// the import-button or paste the script in this editor.\n\nconst ratchet = register('ratchet', (pat) => pat.sometimes(ply(2)))\n";
 
 export const defaultSettings = {
   activeFooter: 'intro',
@@ -60,7 +49,7 @@ export const defaultSettings = {
   isPanelPinned: false,
   isPanelOpen: true,
   userPatterns: '{}',
-  prebakeScript: initialPrebakeScript,
+  prebakeScript: '',
   audioEngineTarget: audioEngineTargets.webaudio,
   isButtonRowHidden: false,
   isCSSAnimationDisabled: false,
@@ -79,6 +68,9 @@ const instance = parseInt(search?.get('instance') ?? '0');
 const settings_key = `strudel-settings${instance > 0 ? instance : ''}`;
 
 export const settingsMap = persistentMap(settings_key, defaultSettings);
+if (settingsMap.get().prebakeScript?.includes(oldDefaultPrebake)) {
+  settingsMap.setKey('prebakeScript', settingsMap.get().prebakeScript.replace(oldDefaultPrebake, '').trimStart());
+}
 
 export const $settings = computed(settingsMap, (state) => {
   const userPatterns = JSON.parse(state.userPatterns);

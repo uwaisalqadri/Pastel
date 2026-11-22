@@ -1,4 +1,5 @@
-import { Bars3Icon, PlayIcon, StopIcon, XMarkIcon } from '@heroicons/react/16/solid';
+import { Bars3Icon, ChevronLeftIcon, ChevronRightIcon, PlayIcon, StopIcon, XMarkIcon } from '@heroicons/react/16/solid';
+import { useState } from 'react';
 import cx from '@src/cx.mjs';
 import { StrudelIcon } from '@src/repl/components/icons/StrudelIcon';
 import { useSettings, setIsZen, setIsPanelOpened, setActiveFooter as setTab } from '../../../settings.mjs';
@@ -9,6 +10,7 @@ import ExportTab from './ExportTab';
 import { FilesTab } from './FilesTab';
 import { PatternsTab } from './PatternsTab';
 import { Reference } from './Reference';
+import { ScriptsTab, readVisualSetting, saveScript, setVisual } from './ScriptsTab';
 import { SettingsTab } from './SettingsTab';
 import { SoundsTab } from './SoundsTab';
 import { WelcomeTab } from './WelcomeTab';
@@ -44,31 +46,11 @@ export function LogoButton({ context, isEmbedded }) {
 
 export function MainPanel({ context, isEmbedded = false, className }) {
   const { isZen, isButtonRowHidden, fontFamily } = useSettings();
-  let loc = window.location;
-  let ver = 'unofficial';
-  let hot = false;
-  let b = loc.hostname.match(/^(.+)\.(strudel)/);
-  if (/(strudel.cc$)/.test(loc.hostname)) {
-    // if there's no text before 'strudel', it's warm, otherwise use the text before strudel
-    ver = b ? b[1] : 'warm';
-  } else {
-    // match both versions of localhost
-    if (/(localhost)|(127.0.0.1)/.test(loc.hostname)) ver = 'dev';
-  }
-  let pr = ver.match(/pr-([0-9]+)/);
-  if (pr) {
-    pr = pr[1];
-    ver = `hot: ${pr}`;
-    hot = true;
-    pr = `https://codeberg.org/uzu/strudel/pulls/${pr}`;
-  }
-
   return (
     <nav
       id="header"
       className={cx(
         'flex-none text-black z-[100] text-sm select-none min-h-10 max-h-10',
-        !isZen && !isEmbedded && 'border-b border-muted bg-lineHighlight',
         isZen ? 'h-12 w-8 fixed top-0 left-0' : '',
         'flex items-center',
         className,
@@ -89,15 +71,8 @@ export function MainPanel({ context, isEmbedded = false, className }) {
             <LogoButton context={context} isEmbedded={isEmbedded} />
             {!isZen && (
               <div className="space-x-2 flex items-baseline">
-                <span className="hidden sm:block">strudel</span>
+                <span className="hidden sm:block">pastel</span>
                 <span className="text-sm font-medium hidden sm:block">REPL</span>
-                {!hot ? (
-                  <span className="text-sm font-medium hidden sm:block">({ver})</span>
-                ) : (
-                  <a className="hover:opacity-50" href={pr} target="_blank">
-                    <span className="text-sm font-medium hidden sm:block">({ver})</span>
-                  </a>
-                )}
               </div>
             )}
           </h1>
@@ -121,9 +96,26 @@ export function Footer({ context, isEmbedded = false }) {
   );
 }
 
+const MENU_KEY = 'strudel-menu-expanded';
+
 function MainMenu({ context, isEmbedded = false, className }) {
-  const { started, pending, isDirty, activeCode, handleTogglePlay, handleEvaluate, handleShare } = context;
+  const { started, pending, isDirty, activeCode, handleTogglePlay, handleEvaluate } = context;
   const { isCSSAnimationDisabled } = useSettings();
+  const [expanded, setExpanded] = useState(() => {
+    try {
+      return localStorage.getItem(MENU_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggle = () => {
+    setExpanded(!expanded);
+    try {
+      localStorage.setItem(MENU_KEY, expanded ? '0' : '1');
+    } catch {}
+  };
+  const [visual, setVisualState] = useState(readVisualSetting);
+  const full = expanded && !isEmbedded;
   return (
     <div className={cx('flex text-sm max-w-full shrink-0 overflow-hidden text-foreground px-2 h-10', className)}>
       <button
@@ -133,33 +125,48 @@ function MainMenu({ context, isEmbedded = false, className }) {
       >
         <span className={cx('flex items-center space-x-2')}>
           {started ? <StopIcon className="w-5 h-5" /> : <PlayIcon className="w-5 h-5" />}
-          {!isEmbedded && <span>{pending ? '...' : started ? 'stop' : 'play'}</span>}
+          {full && <span>{pending ? '...' : started ? 'stop' : 'play'}</span>}
         </span>
       </button>
-      <button
-        onClick={handleEvaluate}
-        title="update"
-        className={cx('flex items-center space-x-1 px-2', !isDirty || !activeCode ? 'opacity-50' : 'hover:opacity-50')}
-      >
-        {!isEmbedded && <span>update</span>}
-      </button>
-      {!isEmbedded && (
-        <button
-          title="share"
-          className={cx('cursor-pointer hover:opacity-50 flex items-center space-x-1 px-2')}
-          onClick={handleShare}
-        >
-          <span>share</span>
-        </button>
+      {full && (
+        <>
+          <button
+            onClick={handleEvaluate}
+            title="update"
+            className={cx('flex items-center space-x-1 px-2', !isDirty || !activeCode ? 'opacity-50' : 'hover:opacity-50')}
+          >
+            <span>update</span>
+          </button>
+          <button
+            title="save"
+            className={cx('cursor-pointer hover:opacity-50 flex items-center space-x-1 px-2')}
+            onClick={() => saveScript(context.editorRef.current.code)}
+          >
+            <span>save</span>
+          </button>
+          <button
+            title="visualizer"
+            className="flex items-center px-2 hover:opacity-50"
+            onClick={() => {
+              setVisualState(!visual);
+              setVisual(context, !visual);
+            }}
+          >
+            <span>visualizer {visual ? 'ON' : 'OFF'}</span>
+          </button>
+          <a
+            title="learn"
+            href={`${baseNoTrailing}/workshop/getting-started/`}
+            className={cx('hover:opacity-50 flex items-center space-x-1 p-2')}
+          >
+            <span>learn</span>
+          </a>
+        </>
       )}
       {!isEmbedded && (
-        <a
-          title="learn"
-          href={`${baseNoTrailing}/workshop/getting-started/`}
-          className={cx('hover:opacity-50 flex items-center space-x-1', !isEmbedded ? 'p-2' : 'px-2')}
-        >
-          <span>learn</span>
-        </a>
+        <button onClick={toggle} title={expanded ? 'collapse' : 'expand'} className="px-1 hover:opacity-50">
+          {expanded ? <ChevronLeftIcon className="w-4 h-4" /> : <ChevronRightIcon className="w-4 h-4" />}
+        </button>
       )}
     </div>
   );
@@ -232,6 +239,7 @@ export function RightPanel({ context }) {
 const tabNames = {
   welcome: 'intro',
   patterns: 'patterns',
+  scripts: 'scripts',
   sounds: 'sounds',
   reference: 'reference',
   export: 'export',
@@ -265,6 +273,8 @@ function PanelContent({ context, tab }) {
   switch (tab) {
     case tabNames.patterns:
       return <PatternsTab context={context} />;
+    case tabNames.scripts:
+      return <ScriptsTab context={context} />;
     case tabNames.console:
       return <ConsoleTab />;
     case tabNames.sounds:

@@ -12,7 +12,10 @@ export const createTheme = ({ theme, settings, styles }) => {
       '.cm-gutters': {
         backgroundColor: settings.gutterBackground,
         color: settings.gutterForeground,
-        //borderRightColor: settings.gutterBorder
+        borderRight: 'none',
+      },
+      '.cm-lineNumbers .cm-gutterElement': {
+        padding: '0 16px 0 8px',
       },
       '.cm-content': {
         caretColor: settings.caret,
