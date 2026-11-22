@@ -69,9 +69,15 @@ export default defineConfig({
       injectRegister: 'auto',
       workbox: {
         maximumFileSizeToCacheInBytes: 4194304, // 4MB
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,json,wav,mp3,ogg,ttf,woff2,TTF,otf}'],
+        globPatterns: ['**/*.{js,css,ico,png,svg,json,wav,mp3,ogg,ttf,woff2,TTF,otf}'],
+        navigateFallback: null,
         globIgnores: ['img/**', '_astro/csound*.js'],
         runtimeCaching: [
+          {
+            urlPattern: ({ request }) => request.mode === 'navigate',
+            handler: 'NetworkFirst',
+            options: { cacheName: 'pages' },
+          },
           {
             urlPattern: ({ url }) =>
               [
