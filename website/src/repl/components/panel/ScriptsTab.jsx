@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Textbox } from './SettingsTab.jsx';
 import builtIn from '../../my-beats.json';
 
-const KEY = 'strudel-my-scripts';
 const VISUAL_KEY = 'strudel-my-scripts-visual';
 const VISUAL = `all(x => x.pianoroll({ fold: 1, cycles: 4, fillActive: 1, active: '#f5c542', inactive: '#7c3aed', playheadColor: '#ff3b3b' }))\n\n`;
 export const withVisual = (code) =>
@@ -20,12 +19,50 @@ export function readVisualSetting() {
   }
 }
 
-function loadSaved() {
+const OLD_KEY = 'strudel-my-scripts';
+const EVENT = 'strudel-scripts';
+const SIGNED_OUT = 'Signed out. Reload the page and enter the passcode.';
+let cache = null;
+
+try {
+  localStorage.removeItem('strudel-scripts-passcode');
+} catch {}
+
+async function api(method, body) {
+  const res = await fetch('/api/scripts', {
+    method,
+    headers: { 'content-type': 'application/json' },
+    body: body && JSON.stringify(body),
+  });
+  if (res.status === 401) throw new Error(SIGNED_OUT);
+  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+  return res.json();
+}
+
+function publish(list) {
+  cache = list;
+  window.dispatchEvent(new Event(EVENT));
+}
+
+function readLocal() {
   try {
-    return JSON.parse(localStorage.getItem(KEY)) || [];
+    return JSON.parse(localStorage.getItem(OLD_KEY)) || [];
   } catch {
     return [];
   }
+}
+
+async function migrateLocal() {
+  const local = readLocal().filter((l) => !cache?.some((s) => s.name === l.name));
+  for (const { name, code } of local) {
+    publish(await api('PUT', { name, code }));
+  }
+  localStorage.removeItem(OLD_KEY);
+}
+
+async function loadScripts() {
+  publish(await api('GET'));
+  await migrateLocal();
 }
 
 let lastName = '';
@@ -41,38 +78,41 @@ export function setVisual(context, on) {
   if (context.started) context.handleEvaluate();
 }
 
-export function saveScript(code) {
+export async function saveScript(code) {
   const name = prompt('Name this script', lastName)?.trim();
   if (!name) return;
-  const list = [...loadSaved().filter((s) => s.name !== name), { name, code: withoutVisual(code) }];
   try {
-    localStorage.setItem(KEY, JSON.stringify(list));
+    const list = await api('PUT', { name, code: withoutVisual(code) });
+    lastName = name;
+    publish(list);
+    await migrateLocal();
   } catch (e) {
-    return alert('Could not save: ' + e.message);
+    alert('Could not save: ' + e.message);
   }
-  lastName = name;
-  window.dispatchEvent(new Event(KEY));
 }
 
 export function ScriptsTab({ context }) {
   const [search, setSearch] = useState('');
   const [active, setActive] = useState();
-  const [saved, setSaved] = useState(loadSaved);
+  const [saved, setSaved] = useState(() => cache || readLocal());
   useEffect(() => {
     const reload = () => {
-      setSaved(loadSaved());
+      setSaved(cache);
       setActive(lastName);
     };
-    window.addEventListener(KEY, reload);
-    return () => window.removeEventListener(KEY, reload);
+    window.addEventListener(EVENT, reload);
+    if (cache === null) loadScripts().catch((e) => console.warn('[scripts]', e.message));
+    return () => window.removeEventListener(EVENT, reload);
   }, []);
-  const store = (list) => {
-    setSaved(list);
-    try {
-      localStorage.setItem(KEY, JSON.stringify(list));
-    } catch (e) {
-      alert('Could not save: ' + e.message);
+  const remove = (name) => {
+    if (cache === null) {
+      const rest = readLocal().filter((s) => s.name !== name);
+      localStorage.setItem(OLD_KEY, JSON.stringify(rest));
+      return setSaved(rest);
     }
+    return api('DELETE', { name })
+      .then(publish)
+      .catch((e) => alert('Could not delete: ' + e.message));
   };
   const scripts = [...builtIn.filter((b) => !saved.some((s) => s.name === b.name)), ...saved];
   const visible = scripts.filter(({ name }) => name.toLowerCase().includes(search.toLowerCase()));
@@ -96,7 +136,7 @@ export function ScriptsTab({ context }) {
             {saved.some((s) => s.name === name) && (
               <button
                 className="hover:opacity-50 text-xs opacity-60"
-                onClick={() => confirm(`Delete "${name}"?`) && store(saved.filter((s) => s.name !== name))}
+                onClick={() => confirm(`Delete "${name}"?`) && remove(name)}
               >
                 delete
               </button>

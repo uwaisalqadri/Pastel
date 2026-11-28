@@ -1,9 +1,13 @@
 {
   "name": "strudel",
+  "main": "worker.mjs",
   "compatibility_date": "2026-10-23",
   "assets": {
-    "directory": "website/dist"
+    "directory": "website/dist",
+    "binding": "ASSETS",
+    "run_worker_first": true
   },
+  "kv_namespaces": [{ "binding": "SCRIPTS", "id": "8348c5a9a15143ad8bfbebefde2d38c8" }],
   "routes": [
     { "pattern": "strudel.uwaisalqadri.com", "custom_domain": true }
   ]
