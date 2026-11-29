@@ -7,7 +7,7 @@ import { join, relative, resolve, sep } from 'node:path';
 
 const DIR = resolve(process.argv[2] || join(os.homedir(), 'Downloads'));
 const PORT = Number(process.env.PORT || 5432);
-const ORIGINS = ['https://strudel.uwaisalqadri.com', 'http://localhost:4321', 'http://localhost:3009'];
+const ORIGINS = ['https://pastel.uwaisalqadri.com', 'http://localhost:4321', 'http://localhost:3009'];
 const AUDIO = /\.(wav|mp3|ogg|flac|m4a|aif|aiff)$/i;
 const TYPES = { wav: 'audio/wav', mp3: 'audio/mpeg', ogg: 'audio/ogg', flac: 'audio/flac', m4a: 'audio/mp4', aif: 'audio/aiff', aiff: 'audio/aiff' };
 

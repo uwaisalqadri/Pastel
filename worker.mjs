@@ -94,7 +94,7 @@ async function scripts(req, env) {
     if (typeof body.code !== 'string' || body.code.length > 200_000) return json({ error: 'code' }, 400);
     next = [...list.filter((s) => s.name !== name), { name, code: body.code }];
   } else if (req.method === 'DELETE') {
-    next = list.filter((s) => s.name !== name);
+    next = [...list.filter((s) => s.name !== name), { name, deleted: true }];
   } else {
     return json({ error: 'method' }, 405);
   }

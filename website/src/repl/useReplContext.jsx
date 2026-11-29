@@ -16,6 +16,7 @@ import {
   initAudioOnFirstClick,
   resetDefaults,
   initAudio,
+  getAudioContext,
 } from '@strudel/webaudio';
 import { setVersionDefaultsFrom } from './util.mjs';
 import { StrudelMirror, defaultSettings } from '@strudel/codemirror';
@@ -36,6 +37,9 @@ import { useStore } from '@nanostores/react';
 import { prebake } from './prebake.mjs';
 import { getRandomTune, initCode, loadModules, shareCode } from './util.mjs';
 import './Repl.css';
+import './pastelviz.mjs';
+import { editPattern, resetOffset } from './djset.mjs';
+if (typeof window !== 'undefined') import('./clayhead.mjs');
 import { setInterval, clearInterval } from 'worker-timers';
 import { getMetadata } from '../metadata_parser';
 import { debugAudiograph } from './audiograph';
@@ -43,11 +47,19 @@ import { debugAudiograph } from './audiograph';
 const { latestCode, maxPolyphony, audioDeviceName, multiChannelOrbits } = settingsMap.get();
 let modulesLoading, presets, drawContext, clearCanvas, audioReady;
 
+const resumeAudio = () => {
+  const ctx = getAudioContext();
+  return ctx.state === 'running' ? undefined : ctx.resume().catch(() => {});
+};
+
 if (typeof window !== 'undefined') {
   audioReady = initAudioOnFirstClick({
     maxPolyphony,
     audioDeviceName,
     multiChannelOrbits: parseBoolean(multiChannelOrbits),
+  }).then(() => {
+    ['pointerdown', 'keydown'].forEach((e) => document.addEventListener(e, resumeAudio, true));
+    document.addEventListener('visibilitychange', () => !document.hidden && resumeAudio());
   });
   modulesLoading = loadModules();
   presets = prebake();
@@ -98,10 +110,11 @@ export function useReplContext() {
       },
       onToggle: (playing) => {
         if (!playing) {
+          resetOffset();
           clearHydra();
         }
       },
-      beforeEval: () => audioReady,
+      beforeEval: () => audioReady.then(resumeAudio),
       afterEval: (all) => {
         const { code } = all;
         //post to iframe parent (like Udels) if it exists...
@@ -135,6 +148,7 @@ export function useReplContext() {
         setActivePattern(id);
       },
       bgFill: false,
+      editPattern,
     });
     window.strudelMirror = editor;
     window.debugAudiograph = debugAudiograph;

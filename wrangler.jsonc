@@ -9,6 +9,6 @@
   },
   "kv_namespaces": [{ "binding": "SCRIPTS", "id": "8348c5a9a15143ad8bfbebefde2d38c8" }],
   "routes": [
-    { "pattern": "strudel.uwaisalqadri.com", "custom_domain": true }
+    { "pattern": "pastel.uwaisalqadri.com", "custom_domain": true }
   ]
 }
