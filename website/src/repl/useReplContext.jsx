@@ -152,6 +152,16 @@ export function useReplContext() {
     });
     window.strudelMirror = editor;
     window.debugAudiograph = debugAudiograph;
+    document.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key.toLowerCase() !== 'r' || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        e.stopPropagation();
+        editor.toggle();
+      },
+      true,
+    );
 
     // init settings
     initCode().then(async (decoded) => {
